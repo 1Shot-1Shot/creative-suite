@@ -7,7 +7,7 @@ export const usePrefs = create(
   persist(
     () => ({
       collapsed: {} as Partial<Record<PanelId, boolean>>,
-      hidden: { assets: innerWidth < 900 } as Partial<Record<PanelId, boolean>>,
+      hidden: {} as Partial<Record<PanelId, boolean>>,
       left: 220,
       right: 290,
       timeline: 330,

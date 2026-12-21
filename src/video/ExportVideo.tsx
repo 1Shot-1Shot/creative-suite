@@ -53,7 +53,7 @@ export function ExportVideo() {
           </select>
         </Row>
       </fieldset>
-      <p className="text-dim">MP4, {timecode(seqDuration(seq))}. Rendered on this device; nothing is uploaded. Keep this page open until it finishes. The first export downloads the encoder (about 35 MB).</p>
+      <p className="text-dim">MP4, {timecode(seqDuration(seq))}. Rendered on this device; nothing is uploaded. Keep this page open until it finishes. The first export downloads the encoder (about 12 MB).</p>
       {progress && (
         <div>
           <progress className="h-2 w-full accent-(--accent)" value={progress.ratio} aria-label="Export progress" />
