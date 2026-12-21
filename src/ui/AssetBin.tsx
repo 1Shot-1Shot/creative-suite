@@ -1,12 +1,13 @@
 import { AudioLines, Loader, Plus, Trash2, Upload } from 'lucide-react'
-import { useRef } from 'react'
-import { deleteAsset, importFiles } from '../lib/assets.ts'
+import { deleteAsset } from '../lib/assets.ts'
 import { get, useStore } from '../lib/store.ts'
 import type { Asset } from '../lib/types.ts'
 import { addImage } from '../photo/actions.ts'
 import { addClip } from '../video/actions.ts'
-import { Hint, Icon, Panel } from './controls.tsx'
+import { Panel } from './controls.tsx'
 import { setSheet, usePhone } from './device.ts'
+import { textDir, tr } from './i18n.ts'
+import { ANY, pickMedia } from './pick.ts'
 
 export const ASSET_MIME = 'application/x-asset-id'
 const place = (a: Asset) => (get().mode === 'photo' ? addImage(a) : addClip(a))
@@ -16,15 +17,14 @@ export function AssetBin() {
   const assets = useStore((s) => s.assets)
   const busy = useStore((s) => s.busy)
   const phone = usePhone()
-  const input = useRef<HTMLInputElement>(null)
-  const browse = () => input.current!.click()
+  const browse = () => { pickMedia(ANY) }
   return (
-    <Panel id="assets" title="Project assets" grow actions={<Icon icon={Plus} label="Import media" onClick={browse} />}>
-      <input ref={input} type="file" multiple hidden accept="image/*,video/*,audio/*,.mkv" onChange={(e) => { importFiles(e.target.files!); e.target.value = '' }} />
-      {!assets.length && !busy && (
+    <Panel id="assets" title="Project assets" grow>
+      {(assets.length > 0 || phone) && <button type="button" className="btn btn-primary shrink-0 pointer-coarse:h-12" onClick={browse}><Plus size={16} />{tr('Import')}</button>}
+      {!assets.length && !busy && !phone && (
         <button type="button" onClick={browse} className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-edge p-4 text-center text-dim hover:border-accent hover:text-ink">
           <Upload size={20} />
-          {phone ? 'Choose photos, videos or audio' : 'Drop images, video or audio here, or click to browse'}
+          {tr(phone ? 'Choose photos, videos or audio' : 'Drop images, video or audio here, or click to browse')}
         </button>
       )}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
@@ -49,8 +49,8 @@ export function AssetBin() {
           </li>
         ))}
       </ul>
-      {busy > 0 && <p role="status" className="flex items-center gap-2 text-dim"><Loader size={13} className="animate-spin" />Importing…</p>}
-      <Hint>{assets.length > 0 && (phone ? 'Tap to use. ' : 'Double-click or drag to use. ')}Your files stay on this device.</Hint>
+      {busy > 0 && <p role="status" className="flex items-center gap-2 text-dim"><Loader size={13} className="animate-spin" />{tr('Importing…')}</p>}
+      <p dir={textDir} className="text-dim">{assets.length > 0 && tr(phone ? 'Tap to use.' : 'Double-click or drag to use.')} {tr('Your files stay on this device.')}</p>
     </Panel>
   )
 }

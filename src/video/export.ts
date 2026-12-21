@@ -140,7 +140,7 @@ export async function exportVideo(seq: Sequence, o: ExportOptions): Promise<Blob
         await ff.writeFile(`f${String(batch++).padStart(3, '0')}.jpg`, new Uint8Array(await jpg.arrayBuffer()))
         if (batch === 60) await flushBatch()
       }
-      o.onProgress((0.92 * (i + 1)) / frames, `Rendering frame ${i + 1} of ${frames}`)
+      o.onProgress((0.92 * (i + 1)) / frames, `Rendering frame: ${i + 1} / ${frames}`)
     }
     if (encoder) {
       await encoder.flush()

@@ -65,4 +65,10 @@ test('mute, solo and fades', () => {
   assert.deepEqual([0, 1, 5, 9, 10].map((t) => T.clipGain(c, t)), [0, 0.5, 1, 0.5, 0])
 })
 
+test('main track packs in order and leaves other tracks alone', () => {
+  const cs = [clip({ id: 'b', start: 20, dur: 2 }), clip({ start: 5, dur: 3 }), clip({ id: 'x', track: 'V2', start: 9 })]
+  assert.deepEqual(T.packMain(cs).map((c) => c.start), [3, 0, 9])
+  assert.deepEqual(T.packMain(cs, ['b', 'a']).map((c) => c.start), [0, 2, 9])
+})
+
 test('timecode rolls over', () => assert.equal(T.timecode(3661.5), '01:01:01:15'))

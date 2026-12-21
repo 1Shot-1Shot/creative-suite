@@ -1,21 +1,25 @@
-import { AudioLines, FolderOpen, History, Layers, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react'
+import { Loader } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { importFiles } from './lib/assets.ts'
 import { hasUnsaved } from './lib/persist.ts'
-import { endGesture, useStore, type PanelId } from './lib/store.ts'
+import { endGesture, useStore } from './lib/store.ts'
 import { ExportPhoto } from './photo/ExportPhoto.tsx'
 import { LayersPanel } from './photo/LayersPanel.tsx'
 import { PhotoProperties } from './photo/PhotoProperties.tsx'
+import { PhonePhoto } from './photo/PhonePhoto.tsx'
 import { Stage } from './photo/Stage.tsx'
 import { onKey } from './shortcuts.ts'
 import { AssetBin } from './ui/AssetBin.tsx'
 import { Splitter } from './ui/controls.tsx'
-import { setSheet, usePhone, useSheet } from './ui/device.ts'
+import { usePhone } from './ui/device.ts'
+import { Home } from './ui/Home.tsx'
+import { textDir, tr } from './ui/i18n.ts'
 import { usePrefs } from './ui/prefs.ts'
 import { EffectsPanel, HistoryPanel } from './ui/SidePanels.tsx'
 import { TopBar } from './ui/TopBar.tsx'
 import { ExportVideo } from './video/ExportVideo.tsx'
 import { Monitor } from './video/Monitor.tsx'
+import { PhoneVideo } from './video/PhoneVideo.tsx'
 import { Timeline } from './video/Timeline.tsx'
 import { ClipProperties, Mixer } from './video/VideoPanels.tsx'
 
@@ -27,6 +31,8 @@ export function App() {
   const toast = useStore((s) => s.toast)
   const { left, right, timeline, hidden } = usePrefs()
   const [dropping, setDropping] = useState(false)
+  const home = useStore((s) => s.home)
+  const busy = useStore((s) => s.busy)
   const photo = mode === 'photo'
   const phone = usePhone()
 
@@ -50,8 +56,8 @@ export function App() {
   const rightHidden = hidden.properties && hidden.effects && hidden.history && (photo ? hidden.layers : hidden.mixer)
   return (
     <div className="flex h-full flex-col">
-      <TopBar />
-      {phone ? <PhoneLayout photo={photo} /> : <main className="flex min-h-0 flex-1">
+      {!home && <TopBar />}
+      {home ? <Home /> : phone ? (photo ? <PhonePhoto /> : <PhoneVideo />) : <main className="flex min-h-0 flex-1">
         {!hidden.assets && <><aside aria-label="Assets" className="flex shrink-0 flex-col bg-panel" style={{ width: left }}><AssetBin /></aside><Splitter pref="left" dir={1} /></>}
         <div className="flex min-w-0 flex-1 flex-col">
           {photo ? <Stage /> : <><Monitor /><Splitter pref="timeline" dir={-1} vertical /><div className="shrink-0" style={{ height: timeline, maxHeight: '60%' }}><Timeline /></div></>}
@@ -67,44 +73,14 @@ export function App() {
         )}
       </main>}
       {exporting && (photo ? <ExportPhoto /> : <ExportVideo />)}
-      {dropping && <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-base/80 text-lg">Drop to import</div>}
+      {phone && !home && busy > 0 && (
+        <div role="status" dir={textDir} className="fixed inset-0 z-40 flex items-center justify-center gap-3 bg-black/70 text-lg text-ink"><Loader className="animate-spin text-accent" />{tr('Importing…')} ({busy} {tr('left')})</div>
+      )}
+      {dropping && <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-base/80 text-lg">{tr('Drop to import')}</div>}
       <div role="status" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center">
-        {toast && <p className="max-w-xl rounded-md border border-edge bg-raised px-4 py-2 shadow-xl">{toast}</p>}
+        {toast && <p dir="auto" className="mx-3 max-w-xl rounded-md border border-edge bg-raised px-4 py-2 shadow-xl">{toast}</p>}
       </div>
     </div>
   )
 }
 
-function PhoneLayout({ photo }: { photo: boolean }) {
-  const open = useSheet((s) => s.open)
-  const tabs: [PanelId, string, LucideIcon][] = [
-    ['assets', 'Media', FolderOpen], ['properties', 'Edit', SlidersHorizontal], ['effects', 'Effects', Sparkles],
-    photo ? ['layers', 'Layers', Layers] : ['mixer', 'Mixer', AudioLines], ['history', 'History', History],
-  ]
-  const shown = tabs.some(([id]) => id === open) ? open : null
-  return (
-    <>
-      <main className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        {photo ? <Stage /> : <Monitor />}
-        {!photo && !shown && <div className="h-[48%] shrink-0 border-t border-line sm:h-auto sm:w-1/2 sm:border-l"><Timeline /></div>}
-        {shown && (
-          <div className="flex h-[48%] shrink-0 flex-col border-t border-edge sm:h-auto sm:w-1/2 sm:border-l">
-            {shown === 'assets' && <AssetBin />}
-            {shown === 'properties' && (photo ? <PhotoProperties /> : <ClipProperties />)}
-            {shown === 'effects' && <EffectsPanel />}
-            {shown === 'layers' && <LayersPanel />}
-            {shown === 'mixer' && <Mixer />}
-            {shown === 'history' && <HistoryPanel />}
-          </div>
-        )}
-      </main>
-      <nav aria-label="Panels" className="flex shrink-0 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
-        {tabs.map(([id, label, I]) => (
-          <button type="button" key={id} aria-pressed={shown === id} onClick={() => setSheet(shown === id ? null : id)} className={`flex h-13 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${shown === id ? 'text-accent' : 'text-dim'}`}>
-            <I size={19} />{label}
-          </button>
-        ))}
-      </nav>
-    </>
-  )
-}

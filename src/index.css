@@ -1,11 +1,11 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-base: #141416;
-  --color-panel: #1e1e21;
-  --color-raised: #2b2b30;
+  --color-base: #0c0c0e;
+  --color-panel: #18181b;
+  --color-raised: #28282d;
   --color-hover: #37373d;
-  --color-line: #0b0b0d;
+  --color-line: #060607;
   --color-edge: #3b3b42;
   --color-ink: #dcdce0;
   --color-dim: #96969f;
@@ -13,8 +13,7 @@
   --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
-:root { --accent: #4da3ff; color-scheme: dark; }
-[data-mode='video'] { --accent: #a893ff; }
+:root { --accent: #21d4d9; color-scheme: dark; }
 
 html, body { height: 100dvh; }
 #root { height: 100%; }
@@ -36,9 +35,11 @@ button:not(:disabled), select, summary, [type='range'], [type='checkbox'] { curs
 [type='color']::-webkit-color-swatch-wrapper { padding: 0; }
 [type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
 
+/* In a layer so that utility classes on an element can adjust it */
+@layer components {
 .field { background: var(--color-base); border: 1px solid var(--color-edge); border-radius: 4px; padding: 2px 6px; min-width: 0; height: 24px; }
 textarea.field { height: auto; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 5px; background: var(--color-raised); white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 7px; background: var(--color-raised); white-space: nowrap; }
 .btn:hover:not(:disabled) { background: var(--color-hover); }
 .btn:disabled, .icon:disabled { opacity: 0.35; }
 .btn-primary { background: var(--accent); color: #0c0c10; font-weight: 600; }
@@ -46,6 +47,7 @@ textarea.field { height: auto; }
 .icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: var(--color-dim); flex: none; }
 .icon:hover:not(:disabled) { background: var(--color-hover); color: var(--color-ink); }
 .icon[aria-pressed='true'] { background: color-mix(in srgb, var(--accent), transparent 78%); color: var(--accent); }
+}
 
 .checker { background: repeating-conic-gradient(#3a3a3e 0 25%, #2c2c30 0 50%) 0 0 / 16px 16px; }
 .ants { stroke-dasharray: 5 5; animation: ants 0.5s linear infinite; }
@@ -56,13 +58,20 @@ dialog { margin: auto; background: var(--color-panel); color: var(--color-ink); 
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 
 /* Fingers: bigger targets, and 16px inputs so iPhones do not zoom the page on focus */
+@layer components {
+  @media (pointer: coarse) {
+    .icon { width: 38px; height: 38px; }
+    .btn { height: 38px; }
+    .field { font-size: 16px; height: 36px; }
+  }
+}
 @media (pointer: coarse) {
-  .icon { width: 38px; height: 38px; }
-  .btn { height: 38px; }
-  .field { font-size: 16px; height: 36px; }
   [type='range'] { height: 32px; touch-action: pan-y; }
   [type='range']::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9.5px; }
   [type='range']::-moz-range-thumb { width: 22px; height: 22px; }
   [type='checkbox'] { width: 22px; height: 22px; }
   [type='color'] { width: 38px; height: 34px; }
 }
+
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }

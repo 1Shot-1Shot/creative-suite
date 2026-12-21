@@ -126,3 +126,21 @@ export function flatten(doc: PhotoDoc, background?: string): HTMLCanvasElement {
   }
   return c
 }
+
+const titles = new WeakMap<TextLayer, HTMLCanvasElement>()
+/** A video title as a picture. Text objects are immutable, so each version is drawn once. */
+export function titleCanvas(l: TextLayer): HTMLCanvasElement {
+  let c = titles.get(l)
+  if (!c) {
+    const { w, h } = layerSize(l)
+    const pad = l.shadow ? l.shadowBlur * 2 + Math.max(Math.abs(l.shadowX), Math.abs(l.shadowY)) : 0
+    c = document.createElement('canvas')
+    c.width = Math.max(1, Math.ceil(w + pad * 2))
+    c.height = Math.max(1, Math.ceil(h + pad * 2))
+    const ctx = c.getContext('2d')!
+    ctx.translate(c.width / 2, c.height / 2)
+    drawText(ctx, l, w, h)
+    titles.set(l, c)
+  }
+  return c
+}

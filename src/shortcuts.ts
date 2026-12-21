@@ -50,7 +50,7 @@ function videoKey(e: KeyboardEvent, code: string, mod: boolean): boolean {
 // Physical key codes, so shortcuts also work with a Hebrew (or any other) keyboard layout active
 export function onKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement
-  if (el.matches('input:not([type=range],[type=checkbox],[type=color]), textarea, select') || document.querySelector('dialog[open]') || e.altKey) return
+  if (el.matches('input:not([type=range],[type=checkbox],[type=color]), textarea, select') || document.querySelector('dialog[open]') || get().home || e.altKey) return
   const mod = e.ctrlKey || e.metaKey
   const code = e.code || e.key // on-screen keyboards may leave code empty
   if (el.matches('[type=range]') && /^(Arrow|Home|End)/.test(code)) return

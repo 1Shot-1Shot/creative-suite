@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { download } from '../lib/assets.ts'
+import { download, share } from '../lib/assets.ts'
 import { doc, set, toast } from '../lib/store.ts'
 import { Modal, Row, Slider } from '../ui/controls.tsx'
+import { tr } from '../ui/i18n.ts'
 import { flatten } from './render.ts'
 
 const FORMATS = { png: 'PNG (lossless, keeps transparency)', jpeg: 'JPG (small, white background)', webp: 'WebP (smallest, keeps transparency)' }
@@ -12,10 +13,11 @@ export function ExportPhoto() {
   const close = () => set({ exporting: false })
   const { photo } = doc()
   const save = () =>
-    flatten(photo, format === 'jpeg' ? '#fff' : undefined).toBlob((b) => {
+    flatten(photo, format === 'jpeg' ? '#fff' : undefined).toBlob(async (b) => {
       // Browsers silently fall back to PNG when they cannot write the requested type
       if (b?.type !== `image/${format}`) return toast(`This browser cannot save ${format.toUpperCase()} at this size`)
-      download(b, `composition.${format === 'jpeg' ? 'jpg' : format}`)
+      const name = `composition.${format === 'jpeg' ? 'jpg' : format}`
+      if (!(await share(b, name))) download(b, name)
       close()
     }, `image/${format}`, quality / 100)
   return (
@@ -28,8 +30,8 @@ export function ExportPhoto() {
       {format !== 'png' && <Slider label="Quality" min={1} max={100} reset={90} value={quality} onChange={setQuality} />}
       <p className="text-dim">{photo.w} × {photo.h} px</p>
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" className="btn" onClick={close}>Cancel</button>
-        <button type="button" className="btn btn-primary" onClick={save}>Export image</button>
+        <button type="button" className="btn" onClick={close}>{tr('Cancel')}</button>
+        <button type="button" className="btn btn-primary" onClick={save}>{tr('Export image')}</button>
       </div>
     </Modal>
   )

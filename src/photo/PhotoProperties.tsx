@@ -51,7 +51,7 @@ function LayerFields({ l }: { l: Layer }) {
   )
 }
 
-function TextFields({ l, p }: { l: TextLayer; p: (patch: Partial<TextLayer>, label: string, key?: string) => void }) {
+export function TextFields({ l, p }: { l: TextLayer; p: (patch: Partial<TextLayer>, label: string, key?: string) => void }) {
   return (
     <>
       <textarea id="text-content" aria-label="Text" dir="auto" rows={3} className="field mt-1 resize-y py-1" value={l.text} onChange={(e) => p({ text: e.target.value }, 'Edit text', 'text')} />

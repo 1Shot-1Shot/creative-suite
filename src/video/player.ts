@@ -1,6 +1,7 @@
 import { getMedia, wake } from '../lib/assets.ts'
 import { doc, get, set, toast, useStore } from '../lib/store.ts'
 import type { Clip, Sequence } from '../lib/types.ts'
+import { titleCanvas } from '../photo/render.ts'
 import { scheduleMix, type Mix } from './audio.ts'
 import { clampedSource, drawSequence, shotsAt, type Frame } from './render.ts'
 import { clipEnd, seqDuration } from './timeline.ts'
@@ -25,6 +26,10 @@ export class VideoPool {
     return el
   }
   frame = (c: Clip): Frame | null => {
+    if (c.text) {
+      const src = titleCanvas(c.text)
+      return { src, w: src.width, h: src.height, natural: true }
+    }
     if (c.kind === 'image') {
       const { img } = getMedia(c.assetId)
       return img ? { src: img, w: img.naturalWidth || 512, h: img.naturalHeight || 512 } : null

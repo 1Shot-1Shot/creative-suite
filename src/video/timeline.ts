@@ -81,6 +81,19 @@ export function rippleDelete(clips: Clip[], id: string): Clip[] {
     .map((c) => (c.track === gone.track && c.start >= clipEnd(gone) - EPS ? { ...c, start: c.start - gone.dur } : c))
 }
 
+export const mainOrder = (clips: Clip[]) => clips.filter((c) => c.track === 'V1').sort((a, b) => a.start - b.start).map((c) => c.id)
+
+/** Lays the main track's clips end to end in the given order, as phone editors do. Other tracks stay put. */
+export function packMain(clips: Clip[], order = mainOrder(clips)): Clip[] {
+  const starts = new Map<string, number>()
+  let t = 0
+  for (const id of order) {
+    starts.set(id, t)
+    t += clips.find((c) => c.id === id)!.dur
+  }
+  return clips.map((c) => (starts.has(c.id) ? { ...c, start: starts.get(c.id)! } : c))
+}
+
 /** Changes speed; later clips on the track move with the new end so nothing overlaps. */
 export function setSpeed(clips: Clip[], id: string, speed: number): Clip[] {
   const c = clips.find((x) => x.id === id)

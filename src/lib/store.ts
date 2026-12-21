@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { tr } from '../ui/i18n.ts'
 import type { Asset, Clip, Doc, Fx, Layer, Mode, PhotoDoc, Sequence, Track } from './types.ts'
 
 export const NEUTRAL_FX: Fx = { exposure: 0, brightness: 0, contrast: 0, saturation: 0, hue: 0, blur: 0, sharpen: 0, vignette: 0 }
@@ -24,6 +25,7 @@ const HISTORY_LIMIT = 80
 export const emptyHistory = (): Entry[] => [{ label: 'New project', doc: EMPTY }]
 
 type State = {
+  home: boolean
   mode: Mode
   assets: Asset[]
   history: Entry[]
@@ -44,6 +46,7 @@ type State = {
 }
 
 export const useStore = create<State>(() => ({
+  home: true,
   mode: 'photo',
   assets: [],
   history: emptyHistory(),
@@ -114,6 +117,6 @@ export const currentClip = () => doc().seq.clips.find((c) => c.id === get().clip
 let toastTimer = 0
 export function toast(msg: string) {
   clearTimeout(toastTimer)
-  set({ toast: msg })
+  set({ toast: tr(msg) })
   toastTimer = window.setTimeout(() => set({ toast: '' }), 4000)
 }

@@ -3,7 +3,7 @@ import { applyFx } from '../lib/fx.ts'
 import type { Clip, Sequence } from '../lib/types.ts'
 import { activeClip, animValue, previousClip, sourceTime, transitionProgress } from './timeline.ts'
 
-export type Frame = { src: TexImageSource & CanvasImageSource; w: number; h: number }
+export type Frame = { src: TexImageSource & CanvasImageSource; w: number; h: number; natural?: boolean }
 export type Shot = { clip: Clip; prev?: Clip; p: number | null }
 
 /** What is on screen at t, bottom track first. */
@@ -36,7 +36,7 @@ export function drawSequence(ctx: CanvasRenderingContext2D, seq: Sequence, t: nu
     const f = frameOf(c)
     const a = alpha * animValue(c, 'opacity', t)
     if (!f || a <= 0) return
-    const fit = Math.min(seq.w / f.w, seq.h / f.h) * animValue(c, 'scale', t)
+    const fit = (f.natural ? 1 : Math.min(seq.w / f.w, seq.h / f.h)) * animValue(c, 'scale', t)
     g.setTransform(k, 0, 0, k, (seq.w / 2 + animValue(c, 'x', t) + dx) * k, (seq.h / 2 + animValue(c, 'y', t)) * k)
     g.rotate((animValue(c, 'rotation', t) * Math.PI) / 180)
     g.scale(fit, fit)

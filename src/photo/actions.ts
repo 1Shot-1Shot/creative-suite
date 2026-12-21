@@ -2,6 +2,7 @@ import { getMedia, importFiles } from '../lib/assets.ts'
 import { currentLayer, doc, editPhoto, get, NEUTRAL_FX, patchLayer, set, toast } from '../lib/store.ts'
 import type { AdjustmentLayer, Asset, ImageLayer, Layer, Point, ShapeLayer, TextLayer } from '../lib/types.ts'
 import { isTouch } from '../ui/device.ts'
+import { hebrew } from '../ui/i18n.ts'
 import { createRaster, getRaster } from './rasters.ts'
 import { flatten, layerMatrix } from './render.ts'
 
@@ -44,14 +45,14 @@ export function addPaintLayer(): ImageLayer {
 export const addAdjustment = () =>
   addLayer({ ...base('Adjustment'), type: 'adjustment' } satisfies AdjustmentLayer, 'New adjustment layer')
 
-export function addText(at: Point) {
-  const l: TextLayer = {
-    ...base('Text'), ...at, type: 'text', text: 'Your text', font: 'Arial, sans-serif', size: Math.round(doc().photo.h / 10),
+export function newText(at: Point, size: number): TextLayer {
+  return {
+    ...base('Text'), ...at, type: 'text', text: hebrew ? 'הטקסט שלך' : 'Your text', font: 'Arial, sans-serif', size: Math.round(size),
     weight: 700, italic: false, align: 'center', color: '#ffffff', spacing: 0, lineHeight: 1.2,
     shadow: false, shadowColor: '#000000', shadowBlur: 12, shadowX: 4, shadowY: 4,
   }
-  addLayer(l, 'Add text')
 }
+export const addText = (at: Point) => addLayer(newText(at, doc().photo.h / 10), 'Add text')
 export function newShape(shape: ShapeLayer['shape']): ShapeLayer {
   return { ...base(shape === 'rect' ? 'Rectangle' : 'Ellipse'), type: 'shape', shape, w: 1, h: 1, fill: get().brush.color, stroke: '#ffffff', strokeWidth: 0, radius: 0 }
 }

@@ -1,3 +1,4 @@
+import { isTouch } from '../ui/device.ts'
 // Imports media and owns everything heavy about it: object URLs, decoded images and audio.
 import { doc, get, set, toast } from './store.ts'
 import type { Asset, AssetKind } from './types.ts'
@@ -113,7 +114,7 @@ export function forgetAll() {
   media.clear()
 }
 
-async function importFile(file: File) {
+async function importFile(file: File): Promise<Asset> {
   const kind = kindOf(file)
   if (!kind) throw new Error('not an image, video or audio file')
   const url = URL.createObjectURL(file)
@@ -136,19 +137,23 @@ async function importFile(file: File) {
     }
     media.set(asset.id, m)
     set((s) => ({ assets: [...s.assets, asset] }))
+    return asset
   } catch (e) {
     URL.revokeObjectURL(url)
     throw e
   }
 }
 
-export async function importFiles(files: Iterable<File>) {
+/** Returns the assets that could be read, in order. */
+export async function importFiles(files: Iterable<File>): Promise<Asset[]> {
+  const list = [...files] // copied now: clearing the file input empties its list
   const errors: string[] = []
+  const added: Asset[] = []
+  set((s) => ({ busy: s.busy + list.length }))
   // One at a time: decoding several large videos together can exhaust memory
-  for (const f of [...files]) {
-    set((s) => ({ busy: s.busy + 1 }))
+  for (const f of list) {
     try {
-      await importFile(f)
+      added.push(await importFile(f))
     } catch (e) {
       errors.push(`${f.name}: ${(e as Error).message}`)
     } finally {
@@ -156,6 +161,7 @@ export async function importFiles(files: Iterable<File>) {
     }
   }
   if (errors.length) toast(`Could not import ${errors.join('; ')}`)
+  return added
 }
 
 /** Frees the file for good. Its clips leave every history step, so Undo can never bring back a dead reference. */
@@ -182,4 +188,16 @@ export function download(blob: Blob, name: string) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+}
+
+/** Phones: the system share sheet, which can save to the gallery. Resolves false when it is not available. */
+export async function share(blob: Blob, name: string): Promise<boolean> {
+  const files = [new File([blob], name, { type: blob.type })]
+  if (!isTouch || !navigator.canShare?.({ files })) return false
+  try {
+    await navigator.share({ files })
+    return true
+  } catch (e) {
+    return (e as Error).name === 'AbortError' // closed by the user, so do not save a copy anyway
+  }
 }

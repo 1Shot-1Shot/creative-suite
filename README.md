@@ -12,6 +12,11 @@ npm run build    # static site in dist/, any static host will do
 
 ```
 
+## Phone layout
+
+`Home` picks files straight from the gallery. `PhoneVideo` / `PhoneTimeline` keep the playhead centred and the main track gapless; `PhonePhoto` puts the tools in one labelled bar.
+The interface is in Hebrew on Hebrew devices and in English elsewhere (`ui/i18n.ts`).
+
 ## Structure
 
 ```

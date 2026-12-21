@@ -102,6 +102,7 @@ export type Clip = {
   base: Record<AnimProp, number>
   keys: Partial<Record<AnimProp, Keyframe[]>>
   fx: Fx
+  text?: TextLayer // a title: drawn from this instead of an asset
   transition: { type: TransitionType; dur: number } // from the previous clip into this one
 }
 export type Track = {

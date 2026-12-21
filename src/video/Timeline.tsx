@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Headphones, Magnet, MousePointer2, Scissors, Trash2, Volume2, VolumeX, FoldHorizontal } from 'lucide-react'
+import { Eye, EyeOff, Headphones, Magnet, MousePointer2, Scissors, Trash2, Type, Volume2, VolumeX, FoldHorizontal } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { getMedia, PEAKS_PER_SEC } from '../lib/assets.ts'
 import { doc, editClips, get, patchTrack, set, useSeq, useStore } from '../lib/store.ts'
@@ -6,7 +6,8 @@ import type { Clip, Track } from '../lib/types.ts'
 import { ASSET_MIME } from '../ui/AssetBin.tsx'
 import { Icon } from '../ui/controls.tsx'
 import { isTouch, usePhone } from '../ui/device.ts'
-import { addClip, cutAt, deleteClip, snapPoints, trackKind } from './actions.ts'
+import { tr } from '../ui/i18n.ts'
+import { addClip, addTitle, cutAt, deleteClip, snapPoints, trackKind } from './actions.ts'
 import { seek } from './player.ts'
 import { placeClip, seqDuration, snap, timecode, trimWithin } from './timeline.ts'
 
@@ -126,8 +127,9 @@ export function Timeline() {
         <span className="mx-1 h-4 w-px bg-edge" />
         <Icon icon={Trash2} label="Delete clip (Delete)" disabled={!clipId} onClick={() => deleteClip(false)} />
         <Icon icon={FoldHorizontal} label="Ripple delete: remove and close the gap (Shift+Delete)" disabled={!clipId} onClick={() => deleteClip(true)} />
+        <Icon icon={Type} label="Add text" onClick={addTitle} />
         <label className="ml-auto flex w-44 min-w-0 shrink items-center gap-2 text-dim">
-          Zoom
+          {tr('Zoom')}
           <input type="range" min={Math.log(4)} max={Math.log(400)} step={0.01} value={Math.log(px)} onChange={(e) => set({ pxPerSec: Math.exp(+e.target.value) })} />
         </label>
       </div>
@@ -184,7 +186,8 @@ function TrackHead({ tr, width }: { tr: Track; width: number }) {
   )
 }
 
-const ClipView = memo(function ClipView({ c, px, selected }: { c: Clip; px: number; selected: boolean }) {
+/** `bare` leaves out the edge and fade handles, for the phone timeline which has its own. */
+export const ClipView = memo(function ClipView({ c, px, selected, bare }: { c: Clip; px: number; selected: boolean; bare?: boolean }) {
   const asset = useStore((s) => s.assets.find((a) => a.id === c.assetId))
   const w = c.dur * px
   const audio = c.kind === 'audio'
@@ -193,7 +196,7 @@ const ClipView = memo(function ClipView({ c, px, selected }: { c: Clip; px: numb
   return (
     <div
       data-clip={c.id} title={c.name}
-      className={`absolute inset-y-0.5 overflow-hidden rounded border ${audio ? 'bg-emerald-900' : c.kind === 'image' ? 'bg-fuchsia-950' : 'bg-indigo-950'} ${selected ? 'z-10 touch-none border-white' : 'border-white/20'}`}
+      className={`absolute inset-y-0.5 overflow-hidden rounded border ${audio ? 'bg-emerald-900' : c.text ? 'bg-amber-800' : c.kind === 'image' ? 'bg-fuchsia-950' : 'bg-indigo-950'} ${selected ? `z-10 border-white ${bare ? 'border-y-2' : 'touch-none'}` : 'border-white/20'}`}
       style={{ left: c.start * px, width: Math.max(2, w) }}
     >
       {asset?.thumb && <div className="absolute inset-0 bg-left bg-repeat-x opacity-45" style={{ backgroundImage: `url(${asset.thumb})`, backgroundSize: 'auto 100%' }} />}
@@ -204,11 +207,11 @@ const ClipView = memo(function ClipView({ c, px, selected }: { c: Clip; px: numb
           <path d={`M0 0H${c.fadeIn}L0 1ZM${c.dur} 0H${c.dur - c.fadeOut}L${c.dur} 1Z`} fill="#000" fillOpacity={0.55} />
         </svg>
       )}
-      <span className="pointer-events-none sticky left-1 inline-block max-w-full truncate rounded-sm bg-black/50 px-1 text-[11px]">{c.name}{c.speed !== 1 && ` (${Math.round(c.speed * 100)}%)`}</span>
+      <span className="pointer-events-none sticky left-1 inline-block max-w-full truncate rounded-sm bg-black/50 px-1 text-[11px]">{c.text?.text ?? c.name}{c.speed !== 1 && ` (${Math.round(c.speed * 100)}%)`}</span>
       {keys.map((t) => <span key={t} className="pointer-events-none absolute bottom-0.5 size-1.5 -translate-x-1/2 rotate-45 bg-amber-300" style={{ left: t * px }} />)}
-      <div data-part="start" className="absolute inset-y-0 left-0 w-1.5 pointer-coarse:w-4 cursor-ew-resize hover:bg-white/70" />
-      <div data-part="end" className="absolute inset-y-0 right-0 w-1.5 pointer-coarse:w-4 cursor-ew-resize hover:bg-white/70" />
-      {fades && selected && w > 40 && (
+      {!bare && <><div data-part="start" className="absolute inset-y-0 left-0 w-1.5 pointer-coarse:w-4 cursor-ew-resize hover:bg-white/70" />
+      <div data-part="end" className="absolute inset-y-0 right-0 w-1.5 pointer-coarse:w-4 cursor-ew-resize hover:bg-white/70" /></>}
+      {!bare && fades && selected && w > 40 && (
         <>
           <div data-part="fadeIn" title="Drag to fade in" className="absolute top-0 size-2.5 cursor-ew-resize rounded-full pointer-coarse:size-4 bg-white" style={{ left: Math.min(w - 20, Math.max(isTouch ? 18 : 7, c.fadeIn * px - 5)) }} />
           <div data-part="fadeOut" title="Drag to fade out" className="absolute top-0 size-2.5 cursor-ew-resize rounded-full pointer-coarse:size-4 bg-white" style={{ right: Math.min(w - 20, Math.max(isTouch ? 18 : 7, c.fadeOut * px - 5)) }} />

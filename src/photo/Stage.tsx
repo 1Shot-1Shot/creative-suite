@@ -5,6 +5,7 @@ import type { Layer, Point } from '../lib/types.ts'
 import { ASSET_MIME } from '../ui/AssetBin.tsx'
 import { Icon, Slider } from '../ui/controls.tsx'
 import { isPhone, isTouch, setSheet, usePhone } from '../ui/device.ts'
+import { textDir, tr } from '../ui/i18n.ts'
 import { addImage, addLayer, addPaintLayer, addText, crop, editablePixels, editPixels, fillSelection, newShape, sendToBin, setSelection } from './actions.ts'
 import { getRaster } from './rasters.ts'
 import { layerMatrix, layerSize, renderPhoto, toLayer } from './render.ts'
@@ -318,7 +319,7 @@ export function Stage() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-h-9 shrink-0 items-center gap-x-3 border-b border-line bg-panel px-3 py-1 max-md:overflow-x-auto max-md:*:shrink-0 md:flex-wrap">
-        <span className="font-semibold">{TOOLS.find(([t]) => t === tool)![1].replace(/ \(.\)$/, '')}</span>
+        <span className="font-semibold">{tr(TOOLS.find(([t]) => t === tool)![1].replace(/ \(.\)$/, ''))}</span>
         {(painting || tool === 'eyedropper' || tool === 'rect' || tool === 'ellipse' || photo.selection) && (
           <input type="color" aria-label="Foreground color" value={brush.color} onChange={(e) => setBrush({ color: e.target.value })} />
         )}
@@ -330,19 +331,19 @@ export function Stage() {
         )}
         {photo.selection && (
           <>
-            <button type="button" className="btn" onClick={() => fillSelection(false)}>Fill</button>
-            <button type="button" className="btn" onClick={() => fillSelection(true)}>Clear</button>
+            <button type="button" className="btn" onClick={() => fillSelection(false)}>{tr('Fill')}</button>
+            <button type="button" className="btn" onClick={() => fillSelection(true)}>{tr('Clear')}</button>
             <button type="button" className="btn" onClick={() => {
               const [xs, ys] = [photo.selection!.map((p) => p.x), photo.selection!.map((p) => p.y)]
               const [x, y] = [Math.min(...xs), Math.min(...ys)]
               crop(x, y, Math.max(...xs) - x, Math.max(...ys) - y)
-            }}>Crop to selection</button>
-            <button type="button" className="btn" onClick={() => setSelection(null)}>Deselect</button>
+            }}>{tr('Crop to selection')}</button>
+            <button type="button" className="btn" onClick={() => setSelection(null)}>{tr('Deselect')}</button>
           </>
         )}
         {tool === 'crop' && (cropBox
-          ? <><button type="button" className="btn btn-primary" onClick={applyCrop}>Apply crop</button><button type="button" className="btn" onClick={() => setCropBox(null)}>Cancel</button></>
-          : <span className="text-dim">Drag over the area to keep, then press Enter.</span>)}
+          ? <><button type="button" className="btn btn-primary" onClick={applyCrop}>{tr('Apply crop')}</button><button type="button" className="btn" onClick={() => setCropBox(null)}>{tr('Cancel')}</button></>
+          : <span dir={textDir} className="text-dim">{tr('Drag over the area to keep, then press Enter.')}</span>)}
         <span className="ml-auto flex items-center">
           <Icon icon={FolderInput} label="Add this composition to the project assets, to use it in a video" disabled={!photo.layers.length} onClick={sendToBin} />
           <Icon icon={Minus} label="Zoom out" onClick={() => setZoom((z) => z / 1.25)} />
@@ -352,9 +353,9 @@ export function Stage() {
         </span>
       </div>
       <div className="flex min-h-0 flex-1 max-md:flex-col-reverse">
-        <div role="toolbar" aria-label="Tools" aria-orientation={phone ? 'horizontal' : 'vertical'} className="flex shrink-0 items-center gap-1 border-line bg-panel max-md:h-12 max-md:overflow-x-auto max-md:border-t max-md:px-2 md:w-10 md:flex-col md:overflow-y-auto md:border-r md:py-2 md:pointer-coarse:w-13">
+        {!phone && <div role="toolbar" aria-label="Tools" aria-orientation={phone ? 'horizontal' : 'vertical'} className="flex shrink-0 items-center gap-1 border-line bg-panel max-md:h-12 max-md:overflow-x-auto max-md:border-t max-md:px-2 md:w-10 md:flex-col md:overflow-y-auto md:border-r md:py-2 md:pointer-coarse:w-13">
           {TOOLS.map(([t, label, I]) => <Icon key={t} icon={I} size={16} label={label} pressed={tool === t} onClick={() => set({ tool: t })} />)}
-        </div>
+        </div>}
         <div
           ref={view} className="flex min-w-0 flex-1 overflow-auto bg-base"
           onDragOver={(e) => e.dataTransfer.types.includes(ASSET_MIME) && e.preventDefault()}
@@ -370,7 +371,7 @@ export function Stage() {
           >
             <div className="checker relative shrink-0 shadow-2xl" style={{ width: photo.w * zoom, height: photo.h * zoom }}>
               <canvas ref={canvas} width={photo.w} height={photo.h} className="block size-full" style={{ imageRendering: zoom > 3 ? 'pixelated' : undefined }} aria-label="Canvas" />
-              {!photo.layers.length && <p className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center text-sm text-dim">Open an image from the project assets, or pick a tool and start drawing.</p>}
+              {!photo.layers.length && <p className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center text-sm text-dim">{tr('Open an image from the project assets, or pick a tool and start drawing.')}</p>}
               <svg viewBox={`0 0 ${photo.w} ${photo.h}`} className="absolute inset-0 size-full overflow-visible" fill="none">
                 {tool === 'move' && sel && !sel.locked && sel.visible && sel.type !== 'adjustment' && <TransformBox l={sel} zoom={zoom} />}
                 {photo.selection && ['#000', '#fff'].map((c, i) => (

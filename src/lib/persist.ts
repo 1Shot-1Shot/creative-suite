@@ -2,6 +2,7 @@
 import { createRaster, getRaster } from '../photo/rasters.ts'
 import { forgetAll, getMedia, restoreAsset } from './assets.ts'
 import { doc, emptyHistory, get, set, toast, useStore } from './store.ts'
+import { tr } from '../ui/i18n.ts'
 import type { Asset, Doc, Mode } from './types.ts'
 
 type Saved = { doc: Doc; assets: Asset[]; mode: Mode }
@@ -119,8 +120,8 @@ export async function startPersistence() {
 }
 
 export function newProject() {
-  if (!confirm('Start a new project? The current one, including its media, will be deleted from this browser. This cannot be undone.')) return
+  if (!confirm(tr('Start a new project? The current one, including its media, will be deleted from this browser. This cannot be undone.'))) return
   forgetAll()
   if (db) ready = true
-  set({ assets: [], history: emptyHistory(), idx: 0, layerId: null, clipId: null, time: 0, playing: false })
+  set({ assets: [], history: emptyHistory(), idx: 0, layerId: null, clipId: null, time: 0, playing: false, home: true })
 }
