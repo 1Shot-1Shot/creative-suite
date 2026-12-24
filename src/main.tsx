@@ -9,3 +9,6 @@ const root = createRoot(document.getElementById('root')!)
 root.render(<p role="status" className="grid h-full place-items-center text-dim">{tr('Opening project…')}</p>)
 await startPersistence()
 root.render(<StrictMode><App /></StrictMode>)
+
+// Lets the site be installed and opened without internet
+if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(console.warn)
