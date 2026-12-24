@@ -29,6 +29,11 @@ export const layerMatrix = (l: Layer) => new DOMMatrix().translate(l.x, l.y).rot
 
 export const toLayer = (l: Layer, p: Point): Point => layerMatrix(l).inverse().transformPoint(p)
 
+/** How far a text's shadow, outline and plate reach past its own box. */
+const textPad = (l: TextLayer) =>
+  Math.max(l.box ? l.size * 0.35 : 0, l.outline ? ((l.outlineWidth ?? 8) / 100) * l.size : 0) +
+  (l.shadow ? l.shadowBlur * 2 + Math.max(Math.abs(l.shadowX), Math.abs(l.shadowY)) : 0)
+
 function drawText(ctx: CanvasRenderingContext2D, l: TextLayer, w: number, h: number) {
   setFont(ctx, l)
   ctx.fillStyle = l.color
@@ -44,10 +49,27 @@ function drawText(ctx: CanvasRenderingContext2D, l: TextLayer, w: number, h: num
     ctx.shadowOffsetY = o.y
   }
   const x = { left: -w / 2, center: 0, right: w / 2 }[l.align]
-  l.text.split('\n').forEach((line, i) => {
+  const lines = (put: 'fillText' | 'strokeText') => l.text.split('\n').forEach((line, i) => {
     ctx.direction = rtl(line) ? 'rtl' : 'ltr'
-    ctx.fillText(line, x, -h / 2 + (i + 0.5) * l.size * l.lineHeight)
+    ctx[put](line, x, -h / 2 + (i + 0.5) * l.size * l.lineHeight)
   })
+  // Only the backmost part casts the shadow
+  if (l.box) {
+    ctx.fillStyle = l.box
+    ctx.beginPath()
+    ctx.roundRect(-w / 2 - l.size * 0.35, -h / 2 - l.size * 0.1, w + l.size * 0.7, h + l.size * 0.2, l.size * 0.25)
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.fillStyle = l.color
+  }
+  if (l.outline) {
+    ctx.strokeStyle = l.outline
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = ((l.outlineWidth ?? 8) / 50) * l.size // half of it is hidden under the letters
+    lines('strokeText')
+    ctx.shadowColor = 'transparent'
+  }
+  lines('fillText')
   ctx.shadowColor = 'transparent'
 }
 
@@ -95,7 +117,7 @@ export function renderPhoto(ctx: CanvasRenderingContext2D, doc: PhotoDoc) {
       if (isNeutral(l.fx)) drawContent(ctx, l, w, h)
       else {
         // Room for blur, shadow and outline to spread past the layer's own box
-        const pad = Math.ceil(l.fx.blur * 3 + (l.type === 'text' && l.shadow ? l.shadowBlur * 2 + Math.max(Math.abs(l.shadowX), Math.abs(l.shadowY)) : 0) + (l.type === 'shape' ? l.strokeWidth : 0))
+        const pad = Math.ceil(l.fx.blur * 3 + (l.type === 'text' ? textPad(l) : 0) + (l.type === 'shape' ? l.strokeWidth : 0))
         // Text and shapes are vectors: rasterise at their on-canvas size to stay sharp
         const k = l.type === 'image' ? 1 : Math.min(4, 8192 / (Math.max(w, h) + pad * 2), Math.max(1, Math.abs(l.scaleX), Math.abs(l.scaleY)))
         const W = Math.max(1, Math.ceil((w + pad * 2) * k))
@@ -133,7 +155,7 @@ export function titleCanvas(l: TextLayer): HTMLCanvasElement {
   let c = titles.get(l)
   if (!c) {
     const { w, h } = layerSize(l)
-    const pad = l.shadow ? l.shadowBlur * 2 + Math.max(Math.abs(l.shadowX), Math.abs(l.shadowY)) : 0
+    const pad = textPad(l)
     c = document.createElement('canvas')
     c.width = Math.max(1, Math.ceil(w + pad * 2))
     c.height = Math.max(1, Math.ceil(h + pad * 2))

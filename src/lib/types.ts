@@ -59,6 +59,9 @@ export type TextLayer = LayerBase & {
   shadowBlur: number
   shadowX: number
   shadowY: number
+  outline?: string // colour; none when missing
+  outlineWidth?: number // % of the text size
+  box?: string // colour of a rounded plate behind the text
 }
 export type ShapeLayer = LayerBase & {
   type: 'shape'
@@ -85,6 +88,8 @@ export type AnimProp = 'x' | 'y' | 'scale' | 'rotation' | 'opacity'
 export type Keyframe = { t: number; v: number } // t is relative to the clip start
 export type TransitionType = 'none' | 'dissolve' | 'dip' | 'slideLeft' | 'slideRight'
 
+export type AnimType = 'fade' | 'pop' | 'rise'
+
 export type Clip = {
   id: string
   track: string
@@ -103,6 +108,9 @@ export type Clip = {
   keys: Partial<Record<AnimProp, Keyframe[]>>
   fx: Fx
   text?: TextLayer // a title: drawn from this instead of an asset
+  flip?: boolean // mirrored left to right
+  animIn?: AnimType
+  animOut?: AnimType
   transition: { type: TransitionType; dur: number } // from the previous clip into this one
 }
 export type Track = {
@@ -113,6 +121,6 @@ export type Track = {
   solo: boolean
   volume: number
 }
-export type Sequence = { w: number; h: number; tracks: Track[]; clips: Clip[] }
+export type Sequence = { w: number; h: number; tracks: Track[]; clips: Clip[]; bg?: string } // bg: a colour, or 'blur' for a blurred copy of the picture
 
 export type Doc = { photo: PhotoDoc; seq: Sequence }

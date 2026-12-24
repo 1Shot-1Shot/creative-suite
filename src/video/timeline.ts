@@ -47,8 +47,8 @@ export function trimWithin(clips: Clip[], c: Clip, edge: 'start' | 'end', t: num
 export function splitClip(c: Clip, t: number): [Clip, Clip] | null {
   if (t < c.start + MIN_DUR || t > clipEnd(c) - MIN_DUR) return null
   return [
-    { ...trimEnd(c, t), fadeOut: 0 },
-    { ...trimStart(c, t), id: newId(), fadeIn: 0, transition: { type: 'none', dur: c.transition.dur } },
+    { ...trimEnd(c, t), fadeOut: 0, animOut: undefined },
+    { ...trimStart(c, t), id: newId(), fadeIn: 0, animIn: undefined, transition: { type: 'none', dur: c.transition.dur } },
   ]
 }
 
@@ -94,6 +94,37 @@ export function packMain(clips: Clip[], order = mainOrder(clips)): Clip[] {
   return clips.map((c) => (starts.has(c.id) ? { ...c, start: starts.get(c.id)! } : c))
 }
 
+/**
+ * Keeps titles and overlays on the main clip they sat on after `before` became `after`. One that lay entirely
+ * on a deleted clip goes with it. Sound stays put, since music usually runs under everything.
+ */
+export function follow(before: Clip[], after: Clip[]): Clip[] {
+  const main = before.filter((c) => c.track === 'V1')
+  const was = new Map(before.map((c) => [c.id, c]))
+  const now = new Map(after.map((c) => [c.id, c]))
+  const out = after.flatMap((c) => {
+    if (c.track === 'V1' || c.kind === 'audio' || was.get(c.id)?.track !== c.track) return [c]
+    const host = main.find((m) => c.start >= m.start - EPS && c.start < clipEnd(m) - EPS)
+    if (!host) return [c]
+    const next = now.get(host.id)
+    if (!next) return clipEnd(c) <= clipEnd(host) + EPS ? [] : [c]
+    if (next.track !== 'V1') return [c]
+    const at = next.start + (sourceTime(host, c.start) - next.in) / next.speed
+    return [{ ...c, start: Math.min(Math.max(at, next.start), clipEnd(next) - MIN_DUR) }]
+  })
+  // Two that now collide are laid one after the other instead of cutting into each other
+  const starts = new Map<string, number>()
+  for (const track of new Set(out.filter((c) => c.track !== 'V1' && c.kind !== 'audio').map((c) => c.track))) {
+    let free = 0
+    for (const c of out.filter((x) => x.track === track).sort((a, b) => a.start - b.start)) {
+      const start = c.start < free - EPS ? free : c.start
+      starts.set(c.id, start)
+      free = start + c.dur
+    }
+  }
+  return out.map((c) => (starts.has(c.id) && starts.get(c.id) !== c.start ? { ...c, start: starts.get(c.id)! } : c))
+}
+
 /** Changes speed; later clips on the track move with the new end so nothing overlaps. */
 export function setSpeed(clips: Clip[], id: string, speed: number): Clip[] {
   const c = clips.find((x) => x.id === id)
@@ -118,6 +149,28 @@ export function interpolate(keys: Keyframe[] | undefined, base: number, t: numbe
 }
 
 export const animValue = (c: Clip, p: AnimProp, t: number) => interpolate(c.keys[p], c.base[p], t - c.start)
+
+const ANIM_LEN = 0.4
+/** Entrance and exit animation at t. `dy` is a fraction of the frame height. */
+export function entrance(c: Clip, t: number): { alpha: number; scale: number; dy: number } {
+  const len = Math.min(ANIM_LEN, c.dur / 2)
+  const out = { alpha: 1, scale: 1, dy: 0 }
+  for (const [type, left] of [[c.animIn, t - c.start], [c.animOut, clipEnd(c) - t]] as const) {
+    const p = Math.min(1, Math.max(0, left / len))
+    if (!type || p === 1) continue
+    const ease = 1 - (1 - p) ** 3
+    out.alpha *= type === 'pop' ? Math.min(1, p * 3) : p
+    if (type === 'pop') out.scale *= 0.4 + 0.6 * ease
+    if (type === 'rise') out.dy += (1 - ease) * 0.12
+  }
+  return out
+}
+
+/** Clip scale that shows a w x h picture whole in the frame, or covers the frame, allowing for quarter turns. */
+export function fitScale(w: number, h: number, W: number, H: number, rotation: number, fill: boolean): number {
+  const [a, b] = Math.abs(Math.round(rotation / 90)) % 2 ? [h, w] : [w, h]
+  return (fill ? Math.max : Math.min)(W / a, H / b) / Math.min(W / w, H / h)
+}
 
 export const KEY_EPS = 1 / 60
 export const keyAt = (keys: Keyframe[] | undefined, t: number) => keys?.find((k) => Math.abs(k.t - t) < KEY_EPS)

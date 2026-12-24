@@ -1,47 +1,41 @@
-import { Clapperboard, ImagePlus, Loader, Play } from 'lucide-react'
-import { newProject } from '../lib/persist.ts'
-import { doc, editPhoto, editSeq, get, set, usePhoto, useSeq, useStore } from '../lib/store.ts'
+import { Clapperboard, ImagePlus, Loader, Pencil, Play, Trash2 } from 'lucide-react'
+import { importFiles } from '../lib/assets.ts'
+import { createProject, deleteProject, openProject, renameProject, useProjects, type Project } from '../lib/persist.ts'
+import { get, set, useStore } from '../lib/store.ts'
+import type { Mode } from '../lib/types.ts'
 import { addImage } from '../photo/actions.ts'
 import { addAudio, insertMain } from '../video/actions.ts'
+import { Icon } from './controls.tsx'
 import { hebrew, switchLanguage, textDir, tr } from './i18n.ts'
 import { ANY, pickFiles } from './pick.ts'
-import { importFiles } from '../lib/assets.ts'
 
-async function startVideo() {
-  const files = await pickFiles(ANY)
-  if (!files.length) return
-  if (doc().seq.clips.length && !confirm(tr('Replace the current video? You can still undo it.'))) return
+/** Opens a new project with these files in it. Earlier projects stay in the list. */
+async function start(mode: Mode, files: File[]) {
+  if (!files.length || get().busy || !(await createProject())) return
   const assets = await importFiles(files)
   if (!assets.length) return
-  if (doc().seq.clips.length) editSeq('New video', (s) => ({ ...s, clips: [] }))
-  set({ mode: 'video', home: false, time: 0, clipId: null })
+  set({ mode, home: false, tool: 'move' })
+  if (mode === 'photo') return assets.forEach((a) => addImage(a))
   insertMain(assets)
   addAudio(assets)
-  set({ clipId: null })
+  set({ clipId: null, time: 0 })
 }
+/** Files dropped on the home screen: a single picture is for editing, anything else becomes a video. */
+export const startWith = (files: File[]) =>
+  start(files.length === 1 && files[0].type.startsWith('image/') ? 'photo' : 'video', files)
 
-async function startPhoto() {
-  const files = await pickFiles('image/*', false)
-  if (!files.length) return
-  if (doc().photo.layers.length && !confirm(tr('Replace the current photo? You can still undo it.'))) return
-  const [asset] = await importFiles(files)
-  if (!asset) return
-  if (doc().photo.layers.length) editPhoto('New project', (p) => ({ ...p, layers: [], selection: null }))
-  set({ mode: 'photo', home: false, tool: 'move' })
-  addImage(asset)
-}
+const title = (p: Project) => p.name || tr(p.mode === 'video' ? 'Video' : 'Photo')
+const when = new Intl.DateTimeFormat(hebrew ? 'he' : 'en', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export function Home() {
-  const clips = useSeq().clips
-  const layers = usePhoto().layers.length
-  const assets = useStore((s) => s.assets)
+  const projects = useProjects((s) => s.list)
+  const open = useProjects((s) => s.open)
   const busy = useStore((s) => s.busy)
-  const cover = assets.find((a) => clips.some((c) => c.assetId === a.id) && a.thumb)?.thumb
+  const unsaved = useStore((s) => s.assets.length > 0) && !open // a second tab has work but no saved project
   const cards = [
-    { title: 'New video', sub: 'Pick videos and photos from your device', icon: Clapperboard, go: startVideo, main: true },
-    { title: 'Edit a photo', sub: 'Crop, filters, text and drawing', icon: ImagePlus, go: startPhoto, main: false },
+    { title: 'New video', sub: 'Pick videos and photos from your device', icon: Clapperboard, go: async () => start('video', await pickFiles(ANY)), main: true },
+    { title: 'Edit a photo', sub: 'Crop, filters, text and drawing', icon: ImagePlus, go: async () => start('photo', await pickFiles('image/*', false)), main: false },
   ]
-  const resume = (mode: 'video' | 'photo') => set({ mode, home: false })
   return (
     <main dir={textDir} className="h-full overflow-y-auto">
       <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-4 p-5 pb-8 text-[15px] select-none">
@@ -58,26 +52,26 @@ export function Home() {
           ))}
         </div>
         {busy > 0 && <p role="status" className="flex items-center gap-2"><Loader size={18} className="animate-spin text-accent" />{tr('Importing…')} ({busy} {tr('left')})</p>}
-        {(clips.length > 0 || layers > 0) && !busy && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {clips.length > 0 && <Resume label="Continue video" cover={cover} onClick={() => resume('video')} />}
-            {layers > 0 && <Resume label="Continue photo" onClick={() => resume('photo')} />}
-          </div>
+        {unsaved && <button type="button" className="btn h-12" onClick={() => set({ home: false })}>{tr('Back to editing')}</button>}
+        {projects.length > 0 && (
+          <section aria-label={tr('My projects')}>
+            <h2 className="mt-3 mb-2 text-lg font-semibold">{tr('My projects')}</h2>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {projects.map((p) => (
+                <li key={p.id} className="flex items-center rounded-xl bg-panel pe-2 hover:bg-raised">
+                  <button type="button" disabled={busy > 0} onClick={async () => { if (await openProject(p.id)) set({ home: false }) }} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-start disabled:opacity-50">
+                    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised">{p.cover ? <img src={p.cover} alt="" className="size-full object-cover" /> : <Play size={20} />}</span>
+                    <span className="min-w-0"><span dir="auto" className="block truncate font-semibold">{title(p)}</span><span className="block text-sm text-dim">{when.format(p.at)}</span></span>
+                  </button>
+                  <Icon icon={Pencil} label="Rename" disabled={busy > 0} onClick={() => { const name = prompt(tr('Project name'), title(p)); if (name?.trim()) renameProject(p.id, name.trim()) }} />
+                  <Icon icon={Trash2} label="Delete" disabled={busy > 0} onClick={() => { if (confirm(`${tr('Delete this project and its media from this device? This cannot be undone.')}\n\n${title(p)}, ${when.format(p.at)}`)) deleteProject(p.id) }} />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-        <footer className="mt-auto pt-6 text-sm text-dim">
-          <p>{tr('Free. Everything stays on your device; nothing is uploaded.')}</p>
-          {(assets.length > 0 || get().history.length > 1) && <button type="button" className="mt-2 py-2 underline underline-offset-4 hover:text-ink" onClick={newProject}>{tr('Delete everything and start over')}</button>}
-        </footer>
+        <footer className="mt-auto pt-6 text-sm text-dim">{tr('Free. Everything stays on your device; nothing is uploaded.')}</footer>
       </div>
     </main>
-  )
-}
-
-function Resume({ label, cover, onClick }: { label: string; cover?: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex items-center gap-3 rounded-xl bg-panel p-3 text-start hover:bg-raised">
-      <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised">{cover ? <img src={cover} alt="" className="size-full object-cover" /> : <Play size={20} />}</span>
-      <span className="font-semibold">{tr(label)}</span>
-    </button>
   )
 }

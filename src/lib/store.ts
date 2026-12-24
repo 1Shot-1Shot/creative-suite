@@ -42,6 +42,7 @@ type State = {
   toast: string
   busy: number // imports in progress
   exporting: boolean
+  help: boolean // the shortcut list is open
   saved: 'saved' | 'saving' | 'off'
 }
 
@@ -63,6 +64,7 @@ export const useStore = create<State>(() => ({
   toast: '',
   busy: 0,
   exporting: false,
+  help: false,
   saved: 'off',
 }))
 

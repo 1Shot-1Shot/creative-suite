@@ -24,7 +24,7 @@ export function ExportPhoto() {
     <Modal title="Export image" onClose={close}>
       <Row label="Format">
         <select className="field flex-1" value={format} onChange={(e) => setFormat(e.target.value as keyof typeof FORMATS)}>
-          {Object.entries(FORMATS).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+          {Object.entries(FORMATS).map(([v, n]) => <option key={v} value={v}>{tr(n)}</option>)}
         </select>
       </Row>
       {format !== 'png' && <Slider label="Quality" min={1} max={100} reset={90} value={quality} onChange={setQuality} />}

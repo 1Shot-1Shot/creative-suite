@@ -150,6 +150,17 @@ export function crop(x: number, y: number, w: number, h: number) {
   }))
 }
 
+/** Turns the whole picture a quarter clockwise, or mirrors it left to right. */
+export function turnPhoto(mirror: boolean) {
+  const level = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180
+  editPhoto(mirror ? 'Mirror' : 'Rotate', (p) => ({
+    w: mirror ? p.w : p.h, h: mirror ? p.h : p.w, selection: null,
+    layers: p.layers.map((l) => mirror
+      ? { ...l, x: p.w - l.x, rotation: level(-l.rotation), scaleX: l.type === 'text' ? l.scaleX : -l.scaleX } // text stays readable
+      : { ...l, x: p.h - l.y, y: l.x, rotation: level(l.rotation + 90) }),
+  }))
+}
+
 export function sendToBin() {
   flatten(doc().photo).toBlob((b) => {
     if (!b) return toast('The image is too large to capture')

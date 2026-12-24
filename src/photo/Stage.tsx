@@ -1,12 +1,14 @@
-import { Brush, Circle, Crop, Eraser, FolderInput, Lasso, Maximize, Minus, MousePointer2, Pipette, Plus, Square, SquareDashed, Type, type LucideIcon } from 'lucide-react'
+import { Brush, Circle, Crop, Eraser, FlipHorizontal2, FolderInput, Lasso, Maximize, Minus, MousePointer2, Pipette, Plus, RotateCw, Smile, Square, SquareDashed, Type, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { currentLayer, doc, get, jump, patchLayer, set, toast, usePhoto, useStore, type PhotoTool } from '../lib/store.ts'
 import type { Layer, Point } from '../lib/types.ts'
 import { ASSET_MIME } from '../ui/AssetBin.tsx'
+import { Stickers } from '../ui/Extras.tsx'
 import { Icon, Slider } from '../ui/controls.tsx'
 import { isPhone, isTouch, setSheet, usePhone } from '../ui/device.ts'
 import { textDir, tr } from '../ui/i18n.ts'
-import { addImage, addLayer, addPaintLayer, addText, crop, editablePixels, editPixels, fillSelection, newShape, sendToBin, setSelection } from './actions.ts'
+import { addImage, addLayer, addPaintLayer, addText, crop, editablePixels, editPixels, fillSelection, newShape, sendToBin, setSelection, turnPhoto } from './actions.ts'
+import { fitRatio, moveBox, resizeBox, type Box } from './cropbox.ts'
 import { getRaster } from './rasters.ts'
 import { layerMatrix, layerSize, renderPhoto, toLayer } from './render.ts'
 
@@ -15,7 +17,6 @@ const TOOLS: [PhotoTool, string, LucideIcon][] = [
   ['crop', 'Crop (C)', Crop], ['eyedropper', 'Eyedropper (I)', Pipette], ['brush', 'Brush (B)', Brush], ['eraser', 'Eraser (E)', Eraser],
   ['text', 'Text (T)', Type], ['rect', 'Rectangle (U)', Square], ['ellipse', 'Ellipse (O)', Circle],
 ]
-type Box = { x: number; y: number; w: number; h: number }
 type Gesture = { move?: (p: Point, e: PointerEvent) => void; up?: () => void }
 
 const box = (a: Point, b: Point, square: boolean): Box => {
@@ -27,6 +28,7 @@ const box = (a: Point, b: Point, square: boolean): Box => {
   return { x: Math.min(a.x, a.x + w), y: Math.min(a.y, a.y + h), w: Math.abs(w), h: Math.abs(h) }
 }
 const corners = ({ x, y, w, h }: Box): Point[] => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }]
+const CROPS: [string, number | null][] = [['Free', null], ['1:1', 1], ['4:5', 4 / 5], ['9:16', 9 / 16], ['16:9', 16 / 9], ['3:4', 3 / 4], ['4:3', 4 / 3]]
 const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const
 
 function hit(p: Point): Layer | undefined {
@@ -133,6 +135,7 @@ export function Stage() {
   const pinch = useRef<{ dist: number; zoom: number; doc: Point; mid: Point } | null>(null)
   const beforeTouch = useRef(0)
   const [cropBox, setCropBox] = useState<Box | null>(null)
+  const [ratio, setRatio] = useState<number | null>(null)
 
   const setZoom = useCallback((f: (z: number) => number) => {
     fitted.current = false
@@ -177,7 +180,11 @@ export function Stage() {
     view.current!.scrollTop += r.top + (p.doc.y / doc().photo.h) * r.height - p.mid.y
   }, [])
   useLayoutEffect(holdPinch, [zoom, holdPinch])
-  useEffect(() => setCropBox(null), [tool, photo.w, photo.h])
+  const cropping = tool === 'crop' && photo.layers.length > 0
+  useEffect(() => {
+    setRatio(null)
+    setCropBox(cropping ? { x: 0, y: 0, w: photo.w, h: photo.h } : null)
+  }, [cropping, photo.w, photo.h])
 
   useEffect(() => {
     const el = view.current!
@@ -190,12 +197,15 @@ export function Stage() {
     return () => el.removeEventListener('wheel', wheel)
   }, [setZoom])
 
-  const applyCrop = () => { if (cropBox) crop(cropBox.x, cropBox.y, cropBox.w, cropBox.h); setCropBox(null) }
+  const applyCrop = () => {
+    if (cropBox && (cropBox.w < photo.w || cropBox.h < photo.h)) crop(cropBox.x, cropBox.y, cropBox.w, cropBox.h)
+    set({ tool: 'move' })
+  }
   useEffect(() => {
     if (!cropBox) return
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Enter') { e.preventDefault(); applyCrop() }
-      if (e.key === 'Escape') setCropBox(null)
+      if (e.key === 'Escape') set({ tool: 'move' })
     }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
@@ -231,7 +241,15 @@ export function Stage() {
         up: () => { if (!moved) setSelection(null) },
       }
     }
-    if (tool === 'crop') return { move: (q, e) => setCropBox(box(p, q, e.shiftKey)) }
+    if (tool === 'crop') {
+      if (!cropBox) return {}
+      // The edge or corner within reach, else the whole frame moves
+      const reach = Math.min((isTouch ? 32 : 14) / zoom, cropBox.w / 3, cropBox.h / 3)
+      const side = (v: number, a: number, b: number) => (v < a + reach ? -1 : v > b - reach ? 1 : 0)
+      const hx = side(p.x, cropBox.x, cropBox.x + cropBox.w)
+      const hy = side(p.y, cropBox.y, cropBox.y + cropBox.h)
+      return { move: (q) => setCropBox(hx || hy ? resizeBox(cropBox, hx, hy, q, ratio, photo.w, photo.h) : moveBox(cropBox, q.x - p.x, q.y - p.y, photo.w, photo.h)) }
+    }
     if (tool === 'eyedropper') {
       const pick = (q: Point) => {
         const [r, g, b, a] = canvas.current!.getContext('2d')!.getImageData(q.x, q.y, 1, 1).data
@@ -319,7 +337,7 @@ export function Stage() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-h-9 shrink-0 items-center gap-x-3 border-b border-line bg-panel px-3 py-1 max-md:overflow-x-auto max-md:*:shrink-0 md:flex-wrap">
-        <span className="font-semibold">{tr(TOOLS.find(([t]) => t === tool)![1].replace(/ \(.\)$/, ''))}</span>
+        {!(phone && cropBox) && <span className="font-semibold">{tr(TOOLS.find(([t]) => t === tool)![1].replace(/ \(.\)$/, ''))}</span>}
         {(painting || tool === 'eyedropper' || tool === 'rect' || tool === 'ellipse' || photo.selection) && (
           <input type="color" aria-label="Foreground color" value={brush.color} onChange={(e) => setBrush({ color: e.target.value })} />
         )}
@@ -341,10 +359,21 @@ export function Stage() {
             <button type="button" className="btn" onClick={() => setSelection(null)}>{tr('Deselect')}</button>
           </>
         )}
-        {tool === 'crop' && (cropBox
-          ? <><button type="button" className="btn btn-primary" onClick={applyCrop}>{tr('Apply crop')}</button><button type="button" className="btn" onClick={() => setCropBox(null)}>{tr('Cancel')}</button></>
-          : <span dir={textDir} className="text-dim">{tr('Drag over the area to keep, then press Enter.')}</span>)}
+        {cropBox && (
+          <>
+            <button type="button" className="btn btn-primary" onClick={applyCrop}>{tr('Apply crop')}</button>
+            <button type="button" className="btn" onClick={() => set({ tool: 'move' })}>{tr('Cancel')}</button>
+            <Icon icon={RotateCw} label="Rotate" onClick={() => turnPhoto(false)} />
+            <Icon icon={FlipHorizontal2} label="Mirror" onClick={() => turnPhoto(true)} />
+            <span className="flex gap-1">
+              {CROPS.map(([name, r]) => <button type="button" key={name} aria-pressed={r === ratio} className="btn px-2.5 aria-pressed:bg-accent aria-pressed:text-black" onClick={() => { setRatio(r); if (r) setCropBox(fitRatio(photo.w, photo.h, r)) }}>{tr(name)}</button>)}
+            </span>
+          </>
+        )}
+        {tool === 'crop' && !cropBox && <span dir={textDir} className="text-dim">{tr('Add an image first')}</span>}
         <span className="ml-auto flex items-center">
+          {!phone && <Icon icon={Smile} label="Stickers" popoverTarget="photo-stickers" />}
+          <div id="photo-stickers" popover="auto" className="m-auto w-96 rounded-lg border border-edge bg-raised p-3 text-ink shadow-xl"><Stickers /></div>
           <Icon icon={FolderInput} label="Add this composition to the project assets, to use it in a video" disabled={!photo.layers.length} onClick={sendToBin} />
           <Icon icon={Minus} label="Zoom out" onClick={() => setZoom((z) => z / 1.25)} />
           <span className="w-11 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
@@ -384,6 +413,7 @@ export function Stage() {
                     {[1, 2].map((i) => (
                       <path key={i} stroke="#fff" strokeOpacity={0.4} vectorEffect="non-scaling-stroke" d={`M${cropBox.x + (cropBox.w * i) / 3} ${cropBox.y}v${cropBox.h}M${cropBox.x} ${cropBox.y + (cropBox.h * i) / 3}h${cropBox.w}`} />
                     ))}
+                    {corners(cropBox).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={(isTouch ? 9 : 6) / zoom} fill="#fff" stroke="none" />)}
                   </>
                 )}
                 {painting && <circle ref={cursor} r={brush.size / 2} cx={-9999} stroke="#fff" style={{ mixBlendMode: 'difference' }} vectorEffect="non-scaling-stroke" pointerEvents="none" />}

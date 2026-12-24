@@ -1,14 +1,16 @@
-import { Eye, EyeOff, Headphones, Magnet, MousePointer2, Scissors, Trash2, Type, Volume2, VolumeX, FoldHorizontal } from 'lucide-react'
+import { Copy, Eye, EyeOff, Headphones, Magnet, Mic, MousePointer2, Scissors, Smile, SplitSquareHorizontal, Trash2, Type, Volume2, VolumeX, FoldHorizontal } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { getMedia, PEAKS_PER_SEC } from '../lib/assets.ts'
 import { doc, editClips, get, patchTrack, set, useSeq, useStore } from '../lib/store.ts'
 import type { Clip, Track } from '../lib/types.ts'
 import { ASSET_MIME } from '../ui/AssetBin.tsx'
 import { Icon } from '../ui/controls.tsx'
+import { Stickers } from '../ui/Extras.tsx'
 import { isTouch, usePhone } from '../ui/device.ts'
 import { tr } from '../ui/i18n.ts'
-import { addClip, addTitle, cutAt, deleteClip, snapPoints, trackKind } from './actions.ts'
+import { addClip, addTitle, cutAt, deleteClip, duplicateClip, snapPoints, split, trackKind } from './actions.ts'
 import { seek } from './player.ts'
+import { toggleRecording, useRecording } from './record.ts'
 import { placeClip, seqDuration, snap, timecode, trimWithin } from './timeline.ts'
 
 const SNAP_PX = 8
@@ -25,6 +27,7 @@ export function Timeline() {
   const razorOn = useStore((s) => s.razor)
   const snapping = useStore((s) => s.snapping)
   const clipId = useStore((s) => s.clipId)
+  const recording = useRecording((s) => s.since !== null)
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useRef<((e: RPointerEvent) => void) | null>(null)
   const drop = useRef<(() => void) | null>(null)
@@ -125,9 +128,15 @@ export function Timeline() {
         <Icon icon={Scissors} label="Razor tool (C)" pressed={razorOn} onClick={() => set({ razor: true })} />
         <Icon icon={Magnet} label="Snapping (S)" pressed={snapping} onClick={() => set({ snapping: !snapping })} />
         <span className="mx-1 h-4 w-px bg-edge" />
+        <Icon icon={SplitSquareHorizontal} label="Split at the playhead (Ctrl+K)" disabled={!seq.clips.length} onClick={split} />
+        <Icon icon={Copy} label="Duplicate (Ctrl+D)" disabled={!clipId} onClick={duplicateClip} />
         <Icon icon={Trash2} label="Delete clip (Delete)" disabled={!clipId} onClick={() => deleteClip(false)} />
         <Icon icon={FoldHorizontal} label="Ripple delete: remove and close the gap (Shift+Delete)" disabled={!clipId} onClick={() => deleteClip(true)} />
-        <Icon icon={Type} label="Add text" onClick={addTitle} />
+        <span className="mx-1 h-4 w-px bg-edge" />
+        <Icon icon={Type} label="Add text" onClick={() => addTitle()} />
+        <Icon icon={Smile} label="Stickers" popoverTarget="video-stickers" />
+        <div id="video-stickers" popover="auto" className="m-auto w-96 rounded-lg border border-edge bg-raised p-3 text-ink shadow-xl"><Stickers /></div>
+        <Icon icon={Mic} label="Record your voice" pressed={recording} onClick={toggleRecording} />
         <label className="ml-auto flex w-44 min-w-0 shrink items-center gap-2 text-dim">
           {tr('Zoom')}
           <input type="range" min={Math.log(4)} max={Math.log(400)} step={0.01} value={Math.log(px)} onChange={(e) => set({ pxPerSec: Math.exp(+e.target.value) })} />

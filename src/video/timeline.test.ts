@@ -71,4 +71,34 @@ test('main track packs in order and leaves other tracks alone', () => {
   assert.deepEqual(T.packMain(cs, ['b', 'a']).map((c) => c.start), [0, 2, 9])
 })
 
+test('titles and overlays follow their main clip', () => {
+  const a = clip({ dur: 4 })
+  const b = clip({ id: 'b', start: 4, dur: 6 })
+  const title = clip({ id: 't', track: 'V3', kind: 'image', srcDur: Infinity, start: 5, dur: 2 })
+  const music = clip({ id: 'm', track: 'A1', kind: 'audio', start: 5 })
+  const start = (cs: Clip[], id: string) => cs.find((c) => c.id === id)?.start
+  const all = [a, b, title, music]
+  const swapped = T.follow(all, T.packMain(all, ['b', 'a']))
+  assert.deepEqual([start(swapped, 't'), start(swapped, 'm')], [1, 5])
+  assert.equal(start(T.follow(all, T.rippleDelete(all, 'a')), 't'), 1)
+  assert.equal(start(T.follow(all, T.rippleDelete(all, 'b')), 't'), undefined)
+  assert.equal(start(T.follow(all, T.setSpeed(all, 'b', 2)), 't'), 4.5)
+  assert.equal(start(T.follow(all, T.packMain(all.map((c) => (c.id === 'b' ? T.trimStart(c, 5.5) : c)))), 't'), 4) // its moment was trimmed off
+  // One title on each clip: after the swap neither overlaps the other
+  const two = [a, b, clip({ id: 's', track: 'V3', kind: 'image', srcDur: Infinity, start: 3, dur: 3 }), { ...title, start: 9 }]
+  const r = T.follow(two, T.packMain(two, ['b', 'a'])).filter((c) => c.track === 'V3').sort((x, y) => x.start - y.start)
+  assert.ok(T.clipEnd(r[0]) <= r[1].start + 1e-9)
+})
+
+test('entrance, exit and fitting', () => {
+  const c = clip({ animIn: 'fade', animOut: 'pop' })
+  assert.ok(Math.abs(T.entrance(c, 0.2).alpha - 0.5) < 1e-9)
+  assert.deepEqual(T.entrance(c, 5), { alpha: 1, scale: 1, dy: 0 })
+  assert.ok(T.entrance(c, 9.9).scale < 1)
+  const [l, r] = T.splitClip(c, 5)!
+  assert.deepEqual([l.animIn, l.animOut, r.animIn, r.animOut], ['fade', undefined, undefined, 'pop'])
+  assert.equal(T.fitScale(1080, 1920, 1080, 1920, 0, false), 1)
+  assert.equal(T.fitScale(1920, 1080, 1080, 1920, 90, true), 1920 / 1080)
+})
+
 test('timecode rolls over', () => assert.equal(T.timecode(3661.5), '01:01:01:15'))

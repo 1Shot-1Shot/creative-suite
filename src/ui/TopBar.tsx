@@ -1,5 +1,6 @@
-import { Clapperboard, Download, House, Image, PanelsTopLeft, Redo2, Undo2 } from 'lucide-react'
+import { Clapperboard, Download, House, Image, Keyboard, PanelsTopLeft, Redo2, Undo2 } from 'lucide-react'
 import { redo, set, undo, usePhoto, useSeq, useStore, type PanelId } from '../lib/store.ts'
+import { stopRecording } from '../video/record.ts'
 import { Icon } from './controls.tsx'
 import { setSheet, usePhone } from './device.ts'
 import { tr } from './i18n.ts'
@@ -20,7 +21,7 @@ export function TopBar() {
   const empty = [usePhoto().layers.length, useSeq().clips.length][mode === 'photo' ? 0 : 1] === 0
   return (
     <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-panel px-2 pointer-coarse:h-13 md:gap-2 md:px-3">
-      <Icon icon={House} size={18} label="Home" onClick={() => { setSheet(null); set({ home: true, clipId: null }) }} />
+      <Icon icon={House} size={18} label="Home" onClick={() => { stopRecording(); setSheet(null); set({ home: true, clipId: null }) }} />
       <h1 className="hidden text-sm font-semibold tracking-tight md:block">Creative Suite</h1>
       <div className="mr-auto flex rounded-md md:mx-auto bg-base p-0.5" role="group" aria-label="Workspace">
         {([['photo', 'Photo Studio', Image], ['video', 'Video Timeline', Clapperboard]] as const).map(([m, label, I]) => (
@@ -34,6 +35,7 @@ export function TopBar() {
       </span>
       <Icon icon={Undo2} label="Undo (Ctrl+Z)" onClick={undo} disabled={!canUndo} />
       <Icon icon={Redo2} label="Redo (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo} />
+      {!phone && <Icon icon={Keyboard} label="Keyboard shortcuts (?)" onClick={() => set({ help: true })} />}
       {!phone && <Icon icon={PanelsTopLeft} label="Panels" popoverTarget="panels-menu" />}
       <div id="panels-menu" popover="auto" className="fixed inset-auto top-11 right-3 rounded-md border border-edge bg-raised p-2 text-ink shadow-xl">
         {PANELS.map(([id, label]) => (

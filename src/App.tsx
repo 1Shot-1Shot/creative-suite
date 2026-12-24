@@ -2,7 +2,7 @@ import { Loader } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { importFiles } from './lib/assets.ts'
 import { hasUnsaved } from './lib/persist.ts'
-import { endGesture, useStore } from './lib/store.ts'
+import { endGesture, get, set, useStore } from './lib/store.ts'
 import { ExportPhoto } from './photo/ExportPhoto.tsx'
 import { LayersPanel } from './photo/LayersPanel.tsx'
 import { PhotoProperties } from './photo/PhotoProperties.tsx'
@@ -12,7 +12,8 @@ import { onKey } from './shortcuts.ts'
 import { AssetBin } from './ui/AssetBin.tsx'
 import { Splitter } from './ui/controls.tsx'
 import { usePhone } from './ui/device.ts'
-import { Home } from './ui/Home.tsx'
+import { RecordingBanner, ShortcutsDialog } from './ui/Extras.tsx'
+import { Home, startWith } from './ui/Home.tsx'
 import { textDir, tr } from './ui/i18n.ts'
 import { usePrefs } from './ui/prefs.ts'
 import { EffectsPanel, HistoryPanel } from './ui/SidePanels.tsx'
@@ -33,13 +34,14 @@ export function App() {
   const [dropping, setDropping] = useState(false)
   const home = useStore((s) => s.home)
   const busy = useStore((s) => s.busy)
+  const help = useStore((s) => s.help)
   const photo = mode === 'photo'
   const phone = usePhone()
 
   useEffect(() => {
     const over = (e: DragEvent) => { if (isFileDrag(e)) { e.preventDefault(); setDropping(true) } }
     const leave = (e: DragEvent) => { if (!e.relatedTarget) setDropping(false) }
-    const drop = (e: DragEvent) => { setDropping(false); if (isFileDrag(e)) { e.preventDefault(); importFiles(e.dataTransfer!.files) } }
+    const drop = (e: DragEvent) => { setDropping(false); if (isFileDrag(e)) { e.preventDefault(); if (get().home) startWith([...e.dataTransfer!.files]); else importFiles(e.dataTransfer!.files) } }
     const unload = (e: BeforeUnloadEvent) => { if (hasUnsaved()) e.preventDefault() }
     const on = [['dragover', over], ['dragleave', leave], ['drop', drop], ['beforeunload', unload], ['keydown', onKey]] as [string, EventListener][]
     on.forEach(([n, f]) => addEventListener(n, f))
@@ -73,6 +75,8 @@ export function App() {
         )}
       </main>}
       {exporting && (photo ? <ExportPhoto /> : <ExportVideo />)}
+      {help && <ShortcutsDialog onClose={() => set({ help: false })} />}
+      <RecordingBanner />
       {phone && !home && busy > 0 && (
         <div role="status" dir={textDir} className="fixed inset-0 z-40 flex items-center justify-center gap-3 bg-black/70 text-lg text-ink"><Loader className="animate-spin text-accent" />{tr('Importing…')} ({busy} {tr('left')})</div>
       )}

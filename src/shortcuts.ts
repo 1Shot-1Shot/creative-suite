@@ -1,6 +1,6 @@
-import { currentLayer, doc, get, patchLayer, redo, set, undo, type PhotoTool } from './lib/store.ts'
+import { currentLayer, doc, get, patchLayer, redo, set, toast, undo, type PhotoTool } from './lib/store.ts'
 import { deleteLayer, duplicateLayer, fillSelection, moveLayer, setSelection } from './photo/actions.ts'
-import { deleteClip } from './video/actions.ts'
+import { deleteClip, duplicateClip, split } from './video/actions.ts'
 import { step } from './video/Monitor.tsx'
 import { seek, togglePlay } from './video/player.ts'
 import { seqDuration } from './video/timeline.ts'
@@ -31,7 +31,12 @@ function photoKey(e: KeyboardEvent, code: string, mod: boolean): boolean {
 }
 
 function videoKey(e: KeyboardEvent, code: string, mod: boolean): boolean {
-  if (mod) return false
+  if (mod) {
+    if (code === 'KeyK') split()
+    else if (code === 'KeyD') duplicateClip()
+    else return false
+    return true
+  }
   switch (code) {
     case 'Space': togglePlay(); break
     case 'KeyV': set({ razor: false }); break
@@ -56,6 +61,8 @@ export function onKey(e: KeyboardEvent) {
   if (el.matches('[type=range]') && /^(Arrow|Home|End)/.test(code)) return
   if (mod && code === 'KeyZ') e.shiftKey ? redo() : undo()
   else if (mod && code === 'KeyY') redo()
+  else if (mod && code === 'KeyS') toast(get().saved === 'off' ? 'Not saved' : 'Everything is saved automatically')
+  else if (e.key === '?') set({ help: true })
   else if (!(get().mode === 'photo' ? photoKey(e, code, mod) : videoKey(e, code, mod))) return
   e.preventDefault()
 }

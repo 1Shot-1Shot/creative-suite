@@ -1,8 +1,9 @@
-import { Brush, Circle, Crop, Eraser, FolderOpen, History, ImagePlus, Lasso, Layers, MousePointer2, Pencil, Pipette, SlidersHorizontal, Sparkles, Square, SquareDashed, Type } from 'lucide-react'
+import { Brush, Circle, Crop, Eraser, FolderOpen, History, ImagePlus, Lasso, Layers, MousePointer2, Pencil, Pipette, Smile, SlidersHorizontal, Sparkles, Square, SquareDashed, Type } from 'lucide-react'
 import { doc, get, set, toast, useStore, type PhotoTool } from '../lib/store.ts'
 import { AssetBin } from '../ui/AssetBin.tsx'
 import { Sheet } from '../ui/controls.tsx'
 import { setSheet, useSheet } from '../ui/device.ts'
+import { Stickers } from '../ui/Extras.tsx'
 import { PhoneBar, type BarItem } from '../ui/PhoneBar.tsx'
 import { pickMedia } from '../ui/pick.ts'
 import { FxSliders, HistoryPanel, Looks } from '../ui/SidePanels.tsx'
@@ -36,6 +37,7 @@ export function PhonePhoto() {
       setSheet('properties')
       setTimeout(() => (document.getElementById('text-content') as HTMLTextAreaElement | null)?.select())
     } },
+    { label: 'Stickers', icon: Smile, go: () => setSheet('stickers') },
     pick('brush', 'Brush', Brush), pick('eraser', 'Eraser', Eraser), pick('move', 'Move', MousePointer2),
     { label: 'Edit', icon: Pencil, go: () => setSheet('properties') },
     { label: 'Layers', icon: Layers, go: () => setSheet('layers') },
@@ -47,6 +49,7 @@ export function PhonePhoto() {
   const content =
     sheet === 'filters' ? <Sheet title="Filters"><Looks /></Sheet>
     : sheet === 'adjust' ? <Sheet title="Adjust"><FxSliders /></Sheet>
+    : sheet === 'stickers' ? <Sheet title="Stickers"><Stickers onPick={() => setSheet(null)} /></Sheet>
     : sheet === 'properties' ? <PhotoProperties />
     : sheet === 'layers' ? <LayersPanel />
     : sheet === 'assets' ? <AssetBin />

@@ -1,12 +1,13 @@
-import { ChevronLeft, ChevronRight, Diamond, Headphones, Volume2, VolumeX } from 'lucide-react'
-import { editClips, patchClip, patchTrack, useSeq, useStore } from '../lib/store.ts'
-import type { AnimProp, Clip, TransitionType } from '../lib/types.ts'
+import { ChevronLeft, ChevronRight, Diamond, Expand, FlipHorizontal2, Headphones, RotateCw, Shrink, Volume2, VolumeX } from 'lucide-react'
+import { editClips, editSeq, patchClip, patchTrack, useSeq, useStore } from '../lib/store.ts'
+import type { AnimProp, AnimType, Clip, TransitionType } from '../lib/types.ts'
 import { TextFields } from '../photo/PhotoProperties.tsx'
 import { tr } from '../ui/i18n.ts'
 import { Chips, Hint, Icon, NumberField, Panel, Row, Slider } from '../ui/controls.tsx'
-import { setAnim } from './actions.ts'
+import { ApplyToAll } from '../ui/SidePanels.tsx'
+import { fitClip, setAnim, turnClip } from './actions.ts'
 import { seek } from './player.ts'
-import { animValue, KEY_EPS, keyAt, setKey, setSpeed, trimWithin } from './timeline.ts'
+import { animValue, follow, KEY_EPS, keyAt, setKey, setSpeed, trimWithin } from './timeline.ts'
 
 const TRANSITIONS: Record<TransitionType, string> = { none: 'None', dissolve: 'Cross dissolve', dip: 'Dip to black', slideLeft: 'Slide left', slideRight: 'Slide right' }
 
@@ -16,7 +17,7 @@ export function ClipProperties() {
   const c = seq.clips.find((x) => x.id === clipId)
   return (
     <Panel id="properties" title="Properties">
-      {!c ? <Hint>Select a clip on the timeline to edit it.</Hint> : <Fields c={c} w={seq.w} h={seq.h} />}
+      {!c ? <><Hint>Select a clip on the timeline to edit it.</Hint><h3 className="mt-2 font-semibold">{tr('Background')}</h3><BackgroundFields /></> : <Fields c={c} w={seq.w} h={seq.h} />}
     </Panel>
   )
 }
@@ -35,6 +36,8 @@ function Fields({ c, w, h }: { c: Clip; w: number; h: number }) {
         <>
           <h3 className="mt-2 font-semibold">{tr('Motion')}</h3>
           <MotionFields c={c} w={w} h={h} />
+          <h3 className="mt-2 font-semibold">{tr('Animation')}</h3>
+          <AnimationFields c={c} />
           <h3 className="mt-2 font-semibold">{tr('Transition in')}</h3>
           <TransitionFields c={c} />
         </>
@@ -51,7 +54,7 @@ export function SpeedFields({ c }: { c: Clip }) {
   return (
     <>
       {c.kind !== 'image' && (
-        <Slider label="Speed %" min={10} max={800} reset={100} value={c.speed * 100} onChange={(v) => editClips('Clip speed', (cs) => setSpeed(cs, c.id, v / 100), 'speed')} />
+        <Slider label="Speed %" min={10} max={800} reset={100} value={c.speed * 100} onChange={(v) => editClips('Clip speed', (cs) => follow(cs, setSpeed(cs, c.id, v / 100)), 'speed')} />
       )}
       <Row label="Duration">
         <NumberField label="Duration in seconds" value={c.dur} min={0.04} onChange={(d) => editClips('Clip duration', (cs) => cs.map((x) => (x.id === c.id ? trimWithin(cs, x, 'end', x.start + d) : x)))} /> {tr('sec')}
@@ -70,9 +73,42 @@ export function SoundFields({ c }: { c: Clip }) {
   )
 }
 
+const ANIMS: [AnimType | 'none', string][] = [['none', 'None'], ['fade', 'Fade'], ['pop', 'Pop'], ['rise', 'Slide up']]
+export function AnimationFields({ c }: { c: Clip }) {
+  const set = (k: 'animIn' | 'animOut') => (v: AnimType | 'none') => patchClip(c.id, { [k]: v === 'none' ? undefined : v }, 'Animation')
+  return (
+    <>
+      <p className="text-dim">{tr('Entrance')}</p>
+      <Chips options={ANIMS} value={c.animIn ?? 'none'} onPick={set('animIn')} />
+      <p className="text-dim">{tr('Exit')}</p>
+      <Chips options={ANIMS} value={c.animOut ?? 'none'} onPick={set('animOut')} />
+    </>
+  )
+}
+
+/** What fills the frame where the picture does not reach. */
+export function BackgroundFields() {
+  const { bg } = useSeq()
+  const color = bg && bg !== 'blur' ? bg : undefined
+  const put = (bg: string | undefined, key?: string) => editSeq('Background', (s) => ({ ...s, bg }), key)
+  return (
+    <>
+      <Chips options={[['none', 'Black'], ['blur', 'Blurred picture'], ['#ffffff', 'White']]} value={bg ?? 'none'} onPick={(v) => put(v === 'none' ? undefined : v)} />
+      <Row label="Color"><input type="color" value={color ?? '#000000'} onChange={(e) => put(e.target.value, 'bg')} /></Row>
+    </>
+  )
+}
+
 export function MotionFields({ c, w, h }: { c: Clip; w: number; h: number }) {
+  const tool = 'btn pointer-coarse:h-12'
   return (
         <>
+          <div className="grid grid-cols-2 gap-1.5 pointer-coarse:gap-2">
+            {!c.text && <button type="button" className={tool} onClick={() => fitClip(c, true)}><Expand size={15} />{tr('Fill frame')}</button>}
+            {!c.text && <button type="button" className={tool} onClick={() => fitClip(c, false)}><Shrink size={15} />{tr('Fit frame')}</button>}
+            <button type="button" className={tool} onClick={() => turnClip(c)}><RotateCw size={15} />{tr('Rotate')}</button>
+            <button type="button" className={tool} onClick={() => patchClip(c.id, { flip: !c.flip }, 'Mirror')}><FlipHorizontal2 size={15} />{tr('Mirror')}</button>
+          </div>
           <Anim c={c} p="x" label="Position X" min={-w} max={w} />
           <Anim c={c} p="y" label="Position Y" min={-h} max={h} />
           <Anim c={c} p="scale" label="Scale %" min={0} max={400} unit={100} reset={100} />
@@ -89,6 +125,7 @@ export function TransitionFields({ c }: { c: Clip }) {
           {c.transition.type !== 'none' && (
             <Slider label="Length" min={0.1} max={Math.min(5, c.dur)} step={0.1} reset={1} value={c.transition.dur} onChange={(dur) => patchClip(c.id, { transition: { ...c.transition, dur } }, 'Transition length', 'trdur')} />
           )}
+          <ApplyToAll what="transition" />
         </>
   )
 }

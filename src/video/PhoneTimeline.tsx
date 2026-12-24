@@ -7,7 +7,7 @@ import { tr } from '../ui/i18n.ts'
 import { pickMedia, VISUAL } from '../ui/pick.ts'
 import { addAudio, insertMain, snapPoints } from './actions.ts'
 import { pause, seek } from './player.ts'
-import { clipEnd, mainOrder, packMain, placeClip, seqDuration, snap, timecode, trimEnd, trimStart, trimWithin } from './timeline.ts'
+import { clipEnd, follow, mainOrder, packMain, placeClip, seqDuration, snap, timecode, trimEnd, trimStart, trimWithin } from './timeline.ts'
 import { ClipView } from './Timeline.tsx'
 
 const HOLD_MS = 350
@@ -87,7 +87,7 @@ export function PhoneTimeline() {
         if (c.track !== 'V1') return editClips('Move clip', () => placeClip(before, moved), 'hold')
         const middle = (o: Clip) => o.start + o.dur / 2
         const at = order.filter((id) => id !== c.id && middle(before.find((o) => o.id === id)!) < middle(moved)).length
-        editClips('Move clip', () => packMain(before, order.filter((id) => id !== c.id).toSpliced(at, 0, c.id)), 'hold')
+        editClips('Move clip', () => follow(before, packMain(before, order.filter((id) => id !== c.id).toSpliced(at, 0, c.id))), 'hold')
       }
     }
     hold.current = { x, y, timer: window.setTimeout(begin, HOLD_MS) }
@@ -152,7 +152,7 @@ function Trims({ c, px, half }: { c: Clip; px: number; half: number }) {
     const put = (next: Clip, done?: boolean) =>
       editClips('Trim clip', () => {
         const list = before.map((o) => (o.id === c.id ? next : o))
-        return isMain && done ? packMain(list, order) : list
+        return isMain && done ? follow(before, packMain(list, order)) : list
       }, 'trim')
     let last: Clip | null = null
     el.onpointermove = (m) => {

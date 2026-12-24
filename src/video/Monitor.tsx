@@ -9,7 +9,7 @@ import { clipAtPlayhead, setAnim } from './actions.ts'
 import { attach, pause, seek, togglePlay } from './player.ts'
 import { animValue, clipEnd, seqDuration, timecode } from './timeline.ts'
 
-export const RATIOS: Record<string, [number, number]> = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] }
+export const RATIOS: Record<string, [number, number]> = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350] }
 export const setRatio = (k: string) => { const [w, h] = RATIOS[k]; editSeq('Frame shape', (s) => ({ ...s, w, h })) }
 export const step = (frames: number) => { pause(); seek(Math.round(get().time * 30 + frames) / 30) }
 

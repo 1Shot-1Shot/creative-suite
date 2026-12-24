@@ -37,8 +37,8 @@ Preview and export draw with the same `drawSequence()`, so they cannot drift apa
 
 ## Saving
 
-The open project is saved automatically to this browser's IndexedDB and reopened on the next visit (`lib/persist.ts`).
-Undo history is not kept. Clearing the site's data deletes the project, so export anything that matters.
+Every project is saved automatically to this browser's IndexedDB, one database per project, and listed on the home screen (`lib/persist.ts`).
+Undo history is not kept. Clearing the site's data deletes the projects, so export anything that matters.
 
 ## Shortcuts
 
@@ -46,6 +46,7 @@ Undo history is not kept. Clearing the site's data deletes the project, so expor
 |---|---|---|
 | Ctrl+Z / Ctrl+Shift+Z undo, redo | V move, M marquee, L lasso, C crop, I eyedropper | V move, C razor, S snapping |
 | Delete removes the selection | B brush, E eraser, [ ] brush size, T text, U rectangle, O ellipse | Space play/pause, Shift+Delete ripple delete |
+| ? lists the shortcuts | | Ctrl+K split at the playhead, Ctrl+D duplicate |
 | Ctrl+wheel zoom | Ctrl+J duplicate, Ctrl+D deselect, Ctrl+[ ] layer order | arrows step a frame, Home/End |
 
 ## Licences

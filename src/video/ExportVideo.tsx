@@ -13,6 +13,7 @@ export function ExportVideo() {
   const [fps, setFps] = useState<ExportOptions['fps']>(30)
   const [encoder, setEncoder] = useState<ExportOptions['encoder']>('auto')
   const [progress, setProgress] = useState<{ ratio: number; stage: string } | null>(null)
+  const began = useRef(0)
   const [error, setError] = useState('')
   const [done, setDone] = useState<Blob | null>(null)
   const abort = useRef<AbortController>(null)
@@ -23,6 +24,7 @@ export function ExportVideo() {
     pause()
     setError('')
     setDone(null)
+    began.current = Date.now()
     // Keeps a phone's screen on: locking it would freeze the export
     const awake = await navigator.wakeLock?.request('screen').catch(() => null)
     const ctl = (abort.current = new AbortController())
@@ -39,6 +41,8 @@ export function ExportVideo() {
     }
   }
   const busy = !!progress
+  // The first few percent are start-up, too early for a fair guess
+  const left = progress && progress.ratio > 0.05 && progress.ratio < 0.92 ? Math.ceil((((Date.now() - began.current) / 1000) * (1 - progress.ratio)) / progress.ratio) : null
   return (
     <Modal title="Export video" onClose={close}>
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3 disabled:opacity-50">
@@ -59,7 +63,7 @@ export function ExportVideo() {
       {progress && (
         <div>
           <progress className="h-2 w-full accent-(--accent)" value={progress.ratio} aria-label="Export progress" />
-          <p className="flex justify-between text-dim tabular-nums"><span>{tr(progress.stage)}</span><span>{Math.round(progress.ratio * 100)}%</span></p>
+          <p className="flex justify-between text-dim tabular-nums"><span>{tr(progress.stage)}</span><span dir={textDir}>{Math.round(progress.ratio * 100)}%{left !== null && ` · ${tr('about')} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} ${tr('left')}`}</span></p>
         </div>
       )}
       {error && <p role="alert" className="text-red-400 select-text">{error}</p>}
